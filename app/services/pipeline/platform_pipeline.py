@@ -7,6 +7,9 @@ from app.services.ml.engine import MLEngine
 from app.services.cleaning import CleaningEngine
 from app.services.dashboard.dashboard_service import DashboardService
 from app.services.ml.target_selector import TargetSelector
+from app.services.unsupervised import UnsupervisedEngine
+from app.services.anomaly_detection import AnomalyDetectionEngine
+from app.services.insight_candidates import InsightCandidateEngine
 
 from app.repositories.dataset_repository import DatasetRepository
 
@@ -17,7 +20,8 @@ class PlatformPipeline:
 
     Coordinates the complete platform workflow:
 
-        ETL → Cleaning → Analytics → ML → Dashboard
+        ETL → Cleaning → Analytics → ML → Clustering
+        → Anomaly Detection → Insight Candidates → Dashboard
 
     The pipeline owns the shared KnowledgeContext and passes
     previously generated knowledge to downstream stages.
@@ -38,6 +42,9 @@ class PlatformPipeline:
         ml_engine: MLEngine | None = None,
         cleaning_engine: CleaningEngine | None = None,
         dashboard_service: DashboardService | None = None,
+        unsupervised_engine: UnsupervisedEngine | None = None,
+        anomaly_detection_engine: AnomalyDetectionEngine | None = None,
+        insight_candidate_engine: InsightCandidateEngine | None = None,
     ) -> None:
 
         self._etl_pipeline = (
@@ -61,6 +68,10 @@ class PlatformPipeline:
         )
 
         self._target_selector = TargetSelector()
+
+        self._unsupervised_engine = unsupervised_engine or UnsupervisedEngine()
+        self._anomaly_detection_engine = anomaly_detection_engine or AnomalyDetectionEngine()
+        self._insight_candidate_engine = insight_candidate_engine or InsightCandidateEngine()
 
         self._dataset_repository = DatasetRepository()
 
@@ -86,6 +97,12 @@ class PlatformPipeline:
             Analytics
              ↓
             ML
+             ↓
+            Unsupervised ML
+             ↓
+            Anomaly Detection
+             ↓
+            Insight Candidates
              ↓
             Dashboard
 
@@ -166,6 +183,7 @@ class PlatformPipeline:
             # Add ML knowledge to the shared context
             knowledge.ml_result = ml_result
             knowledge.feature_engineering = ml_result.feature_engineering
+            knowledge.explainability_result = ml_result.explainability
 
             if not ml_result.validation.valid:
                 warnings.append(
@@ -180,7 +198,46 @@ class PlatformPipeline:
             )
 
         # ======================================================
-        # Stage 5: Dashboard
+        # Stage 5: Unsupervised ML
+        # ======================================================
+
+        # Both target-free stages read the same cleaned dataset; load it once.
+        cleaned_dataframe = self._dataset_repository.load_cleaned_dataframe(
+            workspace_id,
+            dataset_id,
+        )
+
+        unsupervised_result = self._unsupervised_engine.run_dataframe(
+            cleaned_dataframe,
+            knowledge,
+            target_column,
+        )
+        knowledge.unsupervised_result = unsupervised_result
+        if not unsupervised_result.validation.valid:
+            warnings.append("Unsupervised clustering skipped because validation failed.")
+
+        # ======================================================
+        # Stage 6: Anomaly Detection
+        # ======================================================
+
+        anomaly_detection_result = self._anomaly_detection_engine.run_dataframe(
+            cleaned_dataframe,
+            knowledge,
+            target_column,
+        )
+        knowledge.anomaly_detection_result = anomaly_detection_result
+        if not anomaly_detection_result.validation.valid:
+            warnings.append("Anomaly detection skipped because validation failed.")
+
+        # ======================================================
+        # Stage 7: Insight Candidates
+        # ======================================================
+
+        insight_candidate_result = self._insight_candidate_engine.run(knowledge)
+        knowledge.insight_candidate_result = insight_candidate_result
+
+        # ======================================================
+        # Stage 8: Dashboard
         # ======================================================
 
         dashboard_result = self._dashboard_service.run(
@@ -199,6 +256,10 @@ class PlatformPipeline:
             ml=ml_result,
             dashboard=dashboard_result,
             feature_engineering=knowledge.feature_engineering,
+            unsupervised=knowledge.unsupervised_result,
+            anomaly_detection=knowledge.anomaly_detection_result,
+            explainability=knowledge.explainability_result,
+            insight_candidates=knowledge.insight_candidate_result,
             status=(
                 "success_with_warnings"
                 if warnings

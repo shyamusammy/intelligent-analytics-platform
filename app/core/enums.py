@@ -8,9 +8,13 @@ class MLTaskType(str, Enum):
 class MLEstimator(str, Enum):
     LINEAR_REGRESSION = "linear_regression"
     RANDOM_FOREST_REGRESSOR = "random_forest_regressor"
+    EXTRA_TREES_REGRESSOR = "extra_trees_regressor"
+    HIST_GRADIENT_BOOSTING_REGRESSOR = "hist_gradient_boosting_regressor"
 
     LOGISTIC_REGRESSION = "logistic_regression"
     RANDOM_FOREST_CLASSIFIER = "random_forest_classifier"
+    EXTRA_TREES_CLASSIFIER = "extra_trees_classifier"
+    HIST_GRADIENT_BOOSTING_CLASSIFIER = "hist_gradient_boosting_classifier"
 
 
 class CorrelationMethod(str, Enum):

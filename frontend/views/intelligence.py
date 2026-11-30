@@ -58,6 +58,25 @@ def _model_finding(ml: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
     return description, metrics
 
 
+def _candidate_to_insight(candidate: dict[str, Any]) -> dict[str, Any]:
+    """Adapt deterministic candidate payloads to the shared insight component."""
+
+    priority = str(candidate.get("priority") or "info").lower()
+    severity = "warning" if priority in {"attention", "medium", "high", "critical"} else priority
+    return {
+        "title": candidate.get("title") or "Finding",
+        "description": candidate.get("description") or "",
+        "severity": _severity(severity),
+        "category": str(candidate.get("source") or "analysis").replace("_", " "),
+        "evidence": _as_dict(candidate.get("evidence")),
+    }
+
+
+def _platform_candidates(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    result = _as_dict(payload.get("insight_candidates"))
+    return [item for item in _as_list(result.get("candidates")) if isinstance(item, dict)]
+
+
 def render(result: dict[str, Any]) -> None:
     """Render concise, data-driven business insights."""
 
@@ -71,17 +90,19 @@ def render(result: dict[str, Any]) -> None:
     insight_result = _as_dict(analytics.get("insights"))
     insights = [item for item in _as_list(insight_result.get("insights")) if isinstance(item, dict)]
     ml = _as_dict(payload.get("ml"))
+    candidates = _platform_candidates(payload)
 
-    if not insights and not ml:
+    if not insights and not ml and not candidates:
         st.info("Business insights are not available for this analysis.")
         return
 
     render_section_header("Executive Summary")
-    if insights:
-        titles = [str(item.get("title", "Finding")) for item in insights[:5]]
+    summary_items = candidates or insights
+    if summary_items:
+        titles = [str(item.get("title", "Finding")) for item in summary_items[:5]]
         render_executive_summary(
             "Analysis generated "
-            f"{len(insights)} finding(s), including: {', '.join(titles)}."
+            f"{len(summary_items)} finding(s), including: {', '.join(titles)}."
         )
     else:
         render_executive_summary("Analysis completed, with model results available below.")
@@ -91,14 +112,28 @@ def render(result: dict[str, Any]) -> None:
         item for item in insights
         if str(item.get("category", "")).lower() in {"correlation", "segmentation", "dataset", "trend"}
     ]
-    if data_findings:
+    candidate_data_findings = [
+        _candidate_to_insight(item)
+        for item in candidates
+        if str(item.get("source", "")).lower() in {"analytics", "clustering"}
+    ]
+    if candidate_data_findings:
+        render_insights(candidate_data_findings, max_items=5)
+    elif data_findings:
         render_insights(data_findings, max_items=5)
     else:
         st.info("No additional analytical findings were returned for this dataset.")
 
     render_section_header("Model Findings")
+    candidate_model_findings = [
+        _candidate_to_insight(item)
+        for item in candidates
+        if str(item.get("source", "")).lower() in {"machine_learning", "explainability"}
+    ]
     model_finding = _model_finding(ml)
-    if model_finding:
+    if candidate_model_findings:
+        render_insights(candidate_model_findings, max_items=2)
+    elif model_finding:
         description, metrics = model_finding
         render_insight(
             title="Selected Model",
@@ -117,7 +152,14 @@ def render(result: dict[str, Any]) -> None:
     ]
     validation = _as_dict(ml.get("validation"))
     warnings = _as_list(validation.get("warnings")) + _as_list(payload.get("warnings"))
-    if attention_items:
+    candidate_attention_items = [
+        _candidate_to_insight(item)
+        for item in candidates
+        if str(item.get("priority", "")).lower() == "attention"
+    ]
+    if candidate_attention_items:
+        render_insights(candidate_attention_items, max_items=5)
+    elif attention_items:
         for item in attention_items[:5]:
             render_insight(
                 title=str(item.get("title", "Area to Watch")),
@@ -128,18 +170,20 @@ def render(result: dict[str, Any]) -> None:
     if warnings:
         for warning in warnings:
             st.warning(str(warning))
-    if not attention_items and not warnings:
+    if not candidate_attention_items and not attention_items and not warnings:
         st.info("No elevated areas for attention were returned by the analysis.")
 
-    if data_findings:
+    question_findings = candidate_data_findings or data_findings
+    if question_findings:
         render_section_header("Questions for Further Analysis")
-        for item in data_findings[:3]:
+        for item in question_findings[:3]:
             st.caption(
                 f"• What factors may explain the finding: {item.get('title', 'this result')}?"
             )
 
     with st.expander("View Detailed Insights"):
-        if insights:
+        detailed_items = [_candidate_to_insight(item) for item in candidates] or insights
+        if detailed_items:
             rows = [
                 {
                     "Title": item.get("title", "Insight"),
@@ -147,7 +191,7 @@ def render(result: dict[str, Any]) -> None:
                     "Severity": item.get("severity", ""),
                     "Finding": item.get("description", ""),
                 }
-                for item in insights
+                for item in detailed_items
             ]
             st.dataframe(rows, use_container_width=True, hide_index=True)
         else:

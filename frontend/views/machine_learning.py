@@ -128,6 +128,127 @@ def _render_interpretation(task_type: str) -> None:
         st.info("Metric definitions depend on the task type reported by the backend.")
 
 
+def _render_explainability(ml: dict[str, Any]) -> None:
+    """Render backend-provided global importance for the selected model."""
+
+    explainability = _as_dict(ml.get("explainability"))
+    if not explainability:
+        return
+
+    render_section_header(
+        "Top Model Drivers",
+        "Global feature importance describes model influence, not causation.",
+    )
+    best_estimator = _as_dict(ml.get("best_model")).get("estimator")
+    explanations = [
+        _as_dict(item)
+        for item in _as_list(explainability.get("models"))
+        if _as_dict(item)
+    ]
+    selected = next(
+        (item for item in explanations if item.get("estimator") == best_estimator),
+        explanations[0] if explanations else {},
+    )
+    if not selected:
+        st.info("Model driver information is not available for this analysis.")
+        return
+    if not selected.get("available"):
+        st.info(str(selected.get("reason") or "This model does not provide native feature importance."))
+        return
+
+    top_features = _as_list(selected.get("top_features"))
+    rows = [
+        {
+            "Feature": item.get("feature") or "—",
+            "Importance": _format_number(item.get("importance"), 4),
+        }
+        for item in (_as_dict(feature) for feature in top_features)
+        if item
+    ]
+    if rows:
+        st.caption(
+            f"Method: {str(selected.get('method') or 'native importance').replace('_', ' ')}."
+        )
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    else:
+        st.info("No ranked feature importances were returned for this model.")
+
+
+def _decision_rows(decisions: list[Any]) -> list[dict[str, Any]]:
+    """Convert serializable feature decisions into display rows."""
+
+    rows: list[dict[str, Any]] = []
+    for decision in decisions:
+        item = _as_dict(decision)
+        if not item:
+            continue
+        rows.append(
+            {
+                "Column": item.get("column") or "—",
+                "Type": str(item.get("feature_type") or "—").replace("_", " ").title(),
+                "Decision": str(item.get("decision") or "—").replace("_", " ").title(),
+                "Reason": str(item.get("reason") or "—").replace("_", " ").title(),
+                "Cardinality": item.get("cardinality") if item.get("cardinality") is not None else "—",
+            }
+        )
+    return rows
+
+
+def _render_feature_engineering(ml: dict[str, Any], result: dict[str, Any]) -> None:
+    """Render compact, optional feature-engineering metadata from the API."""
+
+    feature_engineering = _as_dict(ml.get("feature_engineering"))
+    if not feature_engineering:
+        feature_engineering = _as_dict(result.get("feature_engineering"))
+    if not feature_engineering:
+        return
+
+    render_section_header(
+        "Feature Engineering",
+        "Features were prepared using training data only before model evaluation.",
+    )
+    metric_grid(
+        [
+            {
+                "label": "Input Features",
+                "value": _format_number(feature_engineering.get("original_feature_count"), 0),
+                "accent": "primary",
+            },
+            {
+                "label": "Generated Features",
+                "value": _format_number(feature_engineering.get("generated_feature_count"), 0),
+                "accent": "primary",
+            },
+            {
+                "label": "Final Features",
+                "value": _format_number(feature_engineering.get("final_feature_count"), 0),
+                "accent": "success",
+            },
+            {
+                "label": "Target Protected",
+                "value": "Yes" if feature_engineering.get("target_column") else "—",
+                "accent": "success",
+            },
+        ],
+        columns=4,
+    )
+
+    validation = _as_dict(feature_engineering.get("validation"))
+    if validation.get("valid") is False:
+        st.error("Feature engineering validation failed.")
+        for error in _as_list(validation.get("errors")):
+            st.error(str(error))
+    for warning in _as_list(validation.get("warnings")):
+        st.warning(str(warning))
+
+    decisions = _as_list(feature_engineering.get("decisions"))
+    removed_columns = _as_list(feature_engineering.get("removed_columns"))
+    rows = _decision_rows(decisions + removed_columns)
+    if rows:
+        with st.expander("View Feature Engineering Details"):
+            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+
+
 def render(result: dict[str, Any]) -> None:
     """Render ML outputs defensively from the platform response."""
 
@@ -157,6 +278,7 @@ def render(result: dict[str, Any]) -> None:
         columns=4,
     )
 
+    _render_feature_engineering(ml, _as_dict(result))
     _render_validation(_as_dict(ml.get("validation")))
 
     evaluations = _as_list(ml.get("evaluations"))
@@ -168,6 +290,7 @@ def render(result: dict[str, Any]) -> None:
         st.info("No model evaluations are available for this analysis.")
 
     _render_best_model(_as_dict(ml.get("best_model")))
+    _render_explainability(ml)
     _render_interpretation(task_type.lower())
 
     render_section_header("Training / Evaluation Summary")

@@ -69,6 +69,14 @@ def test_complete_pipeline_is_available_through_api() -> None:
         assert pipeline_response["etl"]["schema_profile"]["total_columns"] > 0
         assert pipeline_response["analytics"]["statistics"]["dataset_summary"]["total_rows"] > 0
         assert pipeline_response["ml"]["best_model"] is not None
+        assert pipeline_response["unsupervised"] is not None
+        assert pipeline_response["unsupervised"]["validation"]["valid"] is True
+        assert pipeline_response["anomaly_detection"] is not None
+        assert pipeline_response["anomaly_detection"]["validation"]["valid"] is True
+        assert pipeline_response["explainability"] is not None
+        assert pipeline_response["ml"]["explainability"] is not None
+        assert pipeline_response["insight_candidates"] is not None
+        assert pipeline_response["insight_candidates"]["validation"]["valid"] is True
         json.dumps(pipeline_response)
     finally:
         if workspace_id:

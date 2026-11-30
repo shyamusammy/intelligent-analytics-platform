@@ -150,7 +150,7 @@ def test_ml_engine_complete_workflow():
     # MODEL SELECTION
     # ======================================================
 
-    assert len(result.estimators) == 2
+    assert len(result.estimators) == 4
 
     # ======================================================
     # TRAINING
@@ -160,7 +160,7 @@ def test_ml_engine_complete_workflow():
 
     assert len(
         result.train_result.models
-    ) == 2
+    ) == 4
 
     # ======================================================
     # EVALUATION
@@ -170,7 +170,7 @@ def test_ml_engine_complete_workflow():
 
     assert len(
         result.evaluation_result.models
-    ) == 2
+    ) == 4
 
     assert (
         result.evaluation_result.best_model
@@ -209,6 +209,16 @@ def test_ml_engine_complete_workflow():
     assert (
         models_path
         / "random_forest_regressor.joblib"
+    ).exists()
+
+    assert (
+        models_path
+        / "extra_trees_regressor.joblib"
+    ).exists()
+
+    assert (
+        models_path
+        / "hist_gradient_boosting_regressor.joblib"
     ).exists()
 
     assert (

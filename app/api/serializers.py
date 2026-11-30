@@ -17,6 +17,7 @@ def ml_result_response(result: MLEngineResult) -> dict:
         "evaluations": [],
         "best_model": None,
         "feature_engineering": result.feature_engineering.model_dump(mode="json") if result.feature_engineering else None,
+        "explainability": result.explainability.model_dump(mode="json") if result.explainability else None,
     }
 
     if not result.evaluation_result:
@@ -49,6 +50,10 @@ def platform_result_response(result: PlatformPipelineResult) -> dict:
         "ml": ml_result_response(result.ml) if result.ml else None,
         "dashboard": result.dashboard.model_dump(mode="json") if result.dashboard else None,
         "feature_engineering": result.feature_engineering.model_dump(mode="json") if result.feature_engineering else None,
+        "unsupervised": result.unsupervised.model_dump(mode="json") if result.unsupervised else None,
+        "anomaly_detection": result.anomaly_detection.model_dump(mode="json") if result.anomaly_detection else None,
+        "explainability": result.explainability.model_dump(mode="json") if result.explainability else None,
+        "insight_candidates": result.insight_candidates.model_dump(mode="json") if result.insight_candidates else None,
         "status": result.status,
         "warnings": result.warnings,
     }

@@ -5,6 +5,7 @@ from app.core.enums import MLEstimator
 from pydantic import Field
 from app.core.enums import MLTaskType
 from app.schemas.feature_engineering import FeatureEngineeringReport
+from app.schemas.explainability import ExplainabilityResult
 
 
 class ValidationResult(BaseModel):
@@ -72,3 +73,5 @@ class MLEngineResult(BaseModel):
     evaluation_result: EvaluationResult | None = None
 
     feature_engineering: FeatureEngineeringReport | None = None
+
+    explainability: ExplainabilityResult | None = None

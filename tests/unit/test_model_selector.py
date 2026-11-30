@@ -16,6 +16,8 @@ def test_select_regression_models():
         MLEstimator.RANDOM_FOREST_REGRESSOR
         in estimators
     )
+    assert MLEstimator.EXTRA_TREES_REGRESSOR in estimators
+    assert MLEstimator.HIST_GRADIENT_BOOSTING_REGRESSOR in estimators
 
 
 def test_select_classification_models():
@@ -34,6 +36,8 @@ def test_select_classification_models():
         MLEstimator.RANDOM_FOREST_CLASSIFIER
         in estimators
     )
+    assert MLEstimator.EXTRA_TREES_CLASSIFIER in estimators
+    assert MLEstimator.HIST_GRADIENT_BOOSTING_CLASSIFIER in estimators
 
 
 def test_regression_does_not_select_classification_models():

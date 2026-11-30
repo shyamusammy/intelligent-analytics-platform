@@ -14,9 +14,13 @@ class ModelSelector:
             return [
                 MLEstimator.LOGISTIC_REGRESSION,
                 MLEstimator.RANDOM_FOREST_CLASSIFIER,
+                MLEstimator.EXTRA_TREES_CLASSIFIER,
+                MLEstimator.HIST_GRADIENT_BOOSTING_CLASSIFIER,
             ]
 
         return [
             MLEstimator.LINEAR_REGRESSION,
             MLEstimator.RANDOM_FOREST_REGRESSOR,
+            MLEstimator.EXTRA_TREES_REGRESSOR,
+            MLEstimator.HIST_GRADIENT_BOOSTING_REGRESSOR,
         ]

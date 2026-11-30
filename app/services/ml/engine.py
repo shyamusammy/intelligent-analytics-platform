@@ -35,11 +35,9 @@ from app.services.ml.validator import (
     MLValidator,
 )
 
-from app.services.ml.preprocessor import (
-    MLPreprocessor,
-)
 from app.services.ml.splitter import DatasetSplitter
 from app.services.feature_engineering import FeatureEngineeringEngine
+from app.services.explainability import ModelExplainabilityService
 
 from app.schemas.context import (
     KnowledgeContext,
@@ -83,7 +81,6 @@ class MLEngine:
 
         self._validator = MLValidator()
 
-        self._preprocessor = MLPreprocessor()
         self._splitter = DatasetSplitter()
         self._feature_engineering = FeatureEngineeringEngine()
 
@@ -94,6 +91,7 @@ class MLEngine:
         self._trainer = ModelTrainer()
 
         self._evaluator = ModelEvaluator()
+        self._explainability = ModelExplainabilityService()
 
     # ==========================================================
     # PUBLIC
@@ -131,6 +129,7 @@ class MLEngine:
         evaluation_result = None
 
         feature_report = None
+        explainability_result = None
 
         if validation.valid:
 
@@ -154,6 +153,8 @@ class MLEngine:
                 train_result=train_result,
             )
 
+            explainability_result = self._explainability.explain(train_result)
+
             self._persist_models(
                 workspace_id=workspace_id,
                 target_column=target_column,
@@ -169,6 +170,7 @@ class MLEngine:
             train_result=train_result,
             evaluation_result=evaluation_result,
             feature_engineering=feature_report,
+            explainability=explainability_result,
         )
 
     # ==========================================================

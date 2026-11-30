@@ -150,6 +150,38 @@ class FeatureEngineeringConstants:
     MAX_FEATURES = 300
 
 
+class UnsupervisedConstants:
+    """Deterministic bounds for the initial K-Means clustering stage."""
+
+    MINIMUM_ROWS = 10
+    MIN_CLUSTERS = 2
+    MAX_CLUSTERS = 6
+    RANDOM_STATE = 42
+    N_INIT = 10
+
+
+class AnomalyDetectionConstants:
+    """Stable Isolation Forest configuration."""
+
+    RANDOM_STATE = 42
+    N_ESTIMATORS = 100
+    # Flag rows whose score falls below Q1 - k*IQR of all scores. A fixed contamination
+    # rate would flag the same share of every dataset; "auto" over-flags normal tails.
+    SCORE_FENCE_IQR_MULTIPLIER = 3.0
+
+
+class ExplainabilityConstants:
+    """Output limits for model-level global explanations."""
+
+    TOP_FEATURES = 10
+
+
+class InsightCandidateConstants:
+    """Bound the candidate payload passed to future intelligence layers."""
+
+    MAX_CANDIDATES = 20
+
+
 # ==========================================================
 # Analytics Artifacts
 # ==========================================================
