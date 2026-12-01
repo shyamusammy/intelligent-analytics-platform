@@ -54,6 +54,7 @@ def platform_result_response(result: PlatformPipelineResult) -> dict:
         "anomaly_detection": result.anomaly_detection.model_dump(mode="json") if result.anomaly_detection else None,
         "explainability": result.explainability.model_dump(mode="json") if result.explainability else None,
         "insight_candidates": result.insight_candidates.model_dump(mode="json") if result.insight_candidates else None,
+        "business_brief": result.business_brief.model_dump(mode="json") if result.business_brief else None,
         "status": result.status,
         "warnings": result.warnings,
     }

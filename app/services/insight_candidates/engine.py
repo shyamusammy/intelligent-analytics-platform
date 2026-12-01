@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.core.constants import InsightCandidateConstants
+from app.core.constants import InsightCandidateConstants, UnsupervisedConstants
 from app.schemas.context import KnowledgeContext
 from app.schemas.insight_candidates import (
     InsightCandidate,
@@ -74,10 +74,17 @@ class InsightCandidateEngine:
 
     def _explainability_candidates(self, knowledge: KnowledgeContext) -> list[InsightCandidate]:
         result = knowledge.explainability_result
-        if not result:
+        ml_result = knowledge.ml_result
+        if not result or not ml_result or not ml_result.evaluation_result:
             return []
+        # Describe the selected model only; other candidates can rank features differently.
+        best_estimator = ml_result.evaluation_result.best_model.trained_model.estimator.value
         for explanation in result.models:
-            if explanation.available and explanation.top_features:
+            if (
+                explanation.estimator == best_estimator
+                and explanation.available
+                and explanation.top_features
+            ):
                 top_feature = explanation.top_features[0]
                 return [
                     InsightCandidate(
@@ -101,16 +108,27 @@ class InsightCandidateEngine:
         result = knowledge.unsupervised_result
         if not result or not result.validation.valid or not result.selected_cluster_count:
             return []
+        silhouette = next(
+            (
+                candidate.silhouette_score
+                for candidate in result.candidates
+                if candidate.cluster_count == result.selected_cluster_count
+            ),
+            None,
+        )
+        if silhouette is None or silhouette < UnsupervisedConstants.MIN_SILHOUETTE_FOR_INSIGHT:
+            return []
         return [
             InsightCandidate(
                 title="Dataset Segments",
                 description=(
-                    f"K-Means identified {result.selected_cluster_count} data-driven "
-                    "segments from the prepared feature set."
+                    f"K-Means found {result.selected_cluster_count} reasonably separated "
+                    f"segments (silhouette {silhouette:.2f}) in the prepared feature set."
                 ),
                 source="clustering",
                 evidence={
                     "clusters": result.selected_cluster_count,
+                    "silhouette_score": silhouette,
                     "feature_count": result.feature_count,
                 },
             )

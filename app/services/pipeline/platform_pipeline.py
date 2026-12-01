@@ -10,6 +10,7 @@ from app.services.ml.target_selector import TargetSelector
 from app.services.unsupervised import UnsupervisedEngine
 from app.services.anomaly_detection import AnomalyDetectionEngine
 from app.services.insight_candidates import InsightCandidateEngine
+from app.services.business_brief import BusinessBriefService
 
 from app.repositories.dataset_repository import DatasetRepository
 
@@ -21,7 +22,7 @@ class PlatformPipeline:
     Coordinates the complete platform workflow:
 
         ETL → Cleaning → Analytics → ML → Clustering
-        → Anomaly Detection → Insight Candidates → Dashboard
+        → Anomaly Detection → Insight Candidates → Business Brief → Dashboard
 
     The pipeline owns the shared KnowledgeContext and passes
     previously generated knowledge to downstream stages.
@@ -45,6 +46,7 @@ class PlatformPipeline:
         unsupervised_engine: UnsupervisedEngine | None = None,
         anomaly_detection_engine: AnomalyDetectionEngine | None = None,
         insight_candidate_engine: InsightCandidateEngine | None = None,
+        business_brief_service: BusinessBriefService | None = None,
     ) -> None:
 
         self._etl_pipeline = (
@@ -72,6 +74,7 @@ class PlatformPipeline:
         self._unsupervised_engine = unsupervised_engine or UnsupervisedEngine()
         self._anomaly_detection_engine = anomaly_detection_engine or AnomalyDetectionEngine()
         self._insight_candidate_engine = insight_candidate_engine or InsightCandidateEngine()
+        self._business_brief_service = business_brief_service or BusinessBriefService()
 
         self._dataset_repository = DatasetRepository()
 
@@ -84,6 +87,7 @@ class PlatformPipeline:
         workspace_id: str,
         dataset_id: str,
         target_column: str | None = None,
+        objective: str | None = None,
     ) -> PlatformPipelineResult:
         """
         Execute the complete platform pipeline.
@@ -103,6 +107,8 @@ class PlatformPipeline:
             Anomaly Detection
              ↓
             Insight Candidates
+             ↓
+            Business Brief (Gemini; skipped without GEMINI_API_KEY)
              ↓
             Dashboard
 
@@ -237,7 +243,19 @@ class PlatformPipeline:
         knowledge.insight_candidate_result = insight_candidate_result
 
         # ======================================================
-        # Stage 8: Dashboard
+        # Stage 8: Business Brief
+        # ======================================================
+
+        business_brief = self._business_brief_service.run(
+            knowledge,
+            objective=objective,
+            target_column=target_column,
+            cleaning=cleaning_result,
+        )
+        warnings.extend(business_brief.validation.warnings)
+
+        # ======================================================
+        # Stage 9: Dashboard
         # ======================================================
 
         dashboard_result = self._dashboard_service.run(
@@ -260,6 +278,7 @@ class PlatformPipeline:
             anomaly_detection=knowledge.anomaly_detection_result,
             explainability=knowledge.explainability_result,
             insight_candidates=knowledge.insight_candidate_result,
+            business_brief=business_brief,
             status=(
                 "success_with_warnings"
                 if warnings

@@ -270,7 +270,8 @@ class DatasetRepository:
         cleaned_file = dataset_path / DatasetFolders.CLEANED / DatasetFiles.CLEANED_DATASET
         if not cleaned_file.exists():
             raise FileNotFoundError(f"Cleaned dataset not found: {cleaned_file}")
-        return pd.read_csv(cleaned_file)
+        # round_trip: the default parser can shift capped values (e.g. 240.24999999999997 -> 240.25) past IQR bounds.
+        return pd.read_csv(cleaned_file, float_precision="round_trip")
 
     def save_cleaning_report(
         self,

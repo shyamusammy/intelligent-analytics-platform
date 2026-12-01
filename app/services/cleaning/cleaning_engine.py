@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from app.core.constants import CleaningConstants
 from app.repositories.dataset_repository import DatasetRepository
 from app.schemas.cleaning import CleaningAction, CleaningReport
 from app.schemas.etl import DetectedDataType, ETLProfile
@@ -103,6 +104,8 @@ class CleaningEngine:
         Remove duplicate rows
                 ↓
         Remove rows with missing target
+                ↓
+        Drop mostly-missing columns
                 ↓
         Handle missing values
                 ↓
@@ -256,6 +259,16 @@ class CleaningEngine:
                         values_replaced=missing_target,
                     )
                 )
+
+        # ========================================================
+        # 9b. DROP MOSTLY-MISSING COLUMNS
+        # ========================================================
+
+        cleaned, dropped_actions = self._drop_mostly_missing_columns(
+            cleaned,
+            target_column,
+        )
+        actions.extend(dropped_actions)
 
         # ========================================================
         # 10. TYPE-AWARE MISSING VALUE STRATEGIES
@@ -842,3 +855,29 @@ class CleaningEngine:
         )
 
         return report
+
+    @staticmethod
+    def _drop_mostly_missing_columns(
+        dataframe: pd.DataFrame,
+        target_column: str | None,
+    ) -> tuple[pd.DataFrame, list[CleaningAction]]:
+        """Drop non-target columns whose missing share exceeds the cleaning limit."""
+
+        if dataframe.empty:
+            return dataframe, []
+        missing_counts = dataframe.isna().sum()
+        to_drop = [
+            column
+            for column, count in missing_counts.items()
+            if column != target_column
+            and count / len(dataframe) > CleaningConstants.MAX_MISSING_SHARE
+        ]
+        actions = [
+            CleaningAction(
+                column_name=column,
+                strategy="dropped_mostly_missing_column",
+                values_replaced=int(missing_counts[column]),
+            )
+            for column in to_drop
+        ]
+        return dataframe.drop(columns=to_drop), actions

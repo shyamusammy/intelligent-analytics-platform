@@ -77,13 +77,17 @@ class StatisticsService:
         dataframe being analyzed.
         """
 
-        numeric_columns = len(
+        # Count only columns still present: cleaning may drop mostly-missing columns.
+        def present(columns: list[str]) -> int:
+            return sum(column in dataframe.columns for column in columns)
+
+        numeric_columns = present(
             ETLSchemaHelper.get_numeric_columns(
                 knowledge.etl_profile,
             )
         )
 
-        categorical_columns = len(
+        categorical_columns = present(
             ETLSchemaHelper.get_categorical_columns(
                 knowledge.etl_profile,
             )
@@ -95,9 +99,9 @@ class StatisticsService:
             )
         )
 
-        datetime_columns = 1 if datetime_column else 0
+        datetime_columns = 1 if datetime_column in dataframe.columns else 0
 
-        text_columns = len(
+        text_columns = present(
             ETLSchemaHelper.get_text_columns(
                 knowledge.etl_profile,
             )
@@ -105,11 +109,7 @@ class StatisticsService:
 
         return DatasetSummary(
             total_rows=len(dataframe),
-            total_columns=(
-                knowledge.etl_profile
-                .schema_profile
-                .total_columns
-            ),
+            total_columns=len(dataframe.columns),
             numeric_columns=numeric_columns,
             categorical_columns=categorical_columns,
             datetime_columns=datetime_columns,

@@ -1,0 +1,8 @@
+# The custom CSS in frontend/styles/theme.py is designed for a light theme;
+# pinning it stops dark-mode browsers from rendering dark text on a dark page.
+[theme]
+base = "light"
+primaryColor = "#2563EB"
+backgroundColor = "#F8FAFC"
+secondaryBackgroundColor = "#F1F5F9"
+textColor = "#0F172A"

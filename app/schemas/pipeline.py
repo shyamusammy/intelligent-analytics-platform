@@ -10,6 +10,7 @@ from app.schemas.unsupervised import UnsupervisedResult
 from app.schemas.anomaly_detection import AnomalyDetectionResult
 from app.schemas.explainability import ExplainabilityResult
 from app.schemas.insight_candidates import InsightCandidateResult
+from app.schemas.business_brief import BusinessBriefResult
 
 
 class PlatformPipelineResult(BaseModel):
@@ -23,6 +24,7 @@ class PlatformPipelineResult(BaseModel):
     anomaly_detection: AnomalyDetectionResult | None = None
     explainability: ExplainabilityResult | None = None
     insight_candidates: InsightCandidateResult | None = None
+    business_brief: BusinessBriefResult | None = None
     status: str = "success"
     warnings: list[str] = []
 

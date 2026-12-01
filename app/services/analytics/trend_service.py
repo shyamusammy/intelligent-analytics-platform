@@ -57,7 +57,7 @@ class TrendService:
             )
         )
 
-        if datetime_column is None:
+        if datetime_column is None or datetime_column not in dataframe.columns:
 
             return TrendResult()
 

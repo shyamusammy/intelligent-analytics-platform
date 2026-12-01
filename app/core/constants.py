@@ -150,8 +150,18 @@ class FeatureEngineeringConstants:
     MAX_FEATURES = 300
 
 
+class CleaningConstants:
+    """Limits for automated cleaning decisions."""
+
+    # Columns missing more than this share are dropped: filling them would invent most values.
+    MAX_MISSING_SHARE = 0.5
+
+
 class UnsupervisedConstants:
     """Deterministic bounds for the initial K-Means clustering stage."""
+
+    # Below 0.25 silhouette, clusters are not meaningfully separated (Kaufman & Rousseeuw).
+    MIN_SILHOUETTE_FOR_INSIGHT = 0.25
 
     MINIMUM_ROWS = 10
     MIN_CLUSTERS = 2
@@ -180,6 +190,18 @@ class InsightCandidateConstants:
     """Bound the candidate payload passed to future intelligence layers."""
 
     MAX_CANDIDATES = 20
+
+
+class BusinessBriefConstants:
+    """Gemini call settings for the business brief stage."""
+
+    # Stable and free of charge on the Gemini API free tier (checked 2026-11-30).
+    DEFAULT_MODEL = "gemini-3.8-flash"
+    MAX_OUTPUT_TOKENS = 16000
+    TIMEOUT_SECONDS = 120
+    MAX_FINDINGS = 5
+    MAX_SUMMARY_SENTENCES = 3
+    MAX_OBJECTIVE_CHARS = 500
 
 
 # ==========================================================

@@ -84,7 +84,7 @@ def _build_action_rows(actions: list) -> list:
                 "Strategy": _format_strategy(
                     action.get("strategy")
                 ),
-                "Values Replaced": _format_number(
+                "Values Affected": _format_number(
                     action.get("values_replaced")
                 ),
             }
@@ -619,6 +619,19 @@ def render(result: dict) -> None:
     # ========================================================
 
     st.markdown("### Cleaning actions")
+
+    dropped_columns = [
+        str(action.get("column_name"))
+        for action in actions
+        if isinstance(action, dict)
+        and action.get("strategy") == "dropped_mostly_missing_column"
+    ]
+    if dropped_columns:
+        st.info(
+            f"{len(dropped_columns)} column(s) were removed because more than half "
+            f"of their values were missing: {', '.join(dropped_columns)}. "
+            "Filling them would have invented most of their values."
+        )
 
     if action_rows:
         st.dataframe(

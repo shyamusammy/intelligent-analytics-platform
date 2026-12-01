@@ -93,6 +93,16 @@ if uploaded_file:
         f"Dataset ready: **{uploaded_file.name}**"
     )
 
+objective = st.text_input(
+    "What do you want to learn from this data? (optional)",
+    placeholder="e.g. What drives selling price, and which cars are overpriced?",
+    max_chars=500,
+    help=(
+        "Guides the AI-written brief on the Business Insights page. "
+        "Column names and summary statistics are sent to Google Gemini; raw rows are not."
+    ),
+)
+
 
 # ============================================================
 # RUN ANALYSIS
@@ -116,7 +126,7 @@ if run_analysis:
 
             response = requests.post(
                 f"{API_URL}/analysis/run",
-                data={},
+                data={"objective": objective.strip()} if objective.strip() else {},
                 files={
                     "file": (
                         uploaded_file.name,
@@ -148,10 +158,19 @@ if run_analysis:
             status.update(
                 label="Analysis failed",
                 state="error",
+                expanded=True,
             )
 
+            # Show the API's reason (e.g. a validation failure) instead of only the HTTP status.
+            reason = None
+            if exc.response is not None:
+                try:
+                    reason = exc.response.json().get("detail")
+                except ValueError:
+                    reason = exc.response.text or None
+
             st.error(
-                f"Unable to complete analysis: {exc}"
+                f"Unable to complete analysis: {reason or exc}"
             )
 
 

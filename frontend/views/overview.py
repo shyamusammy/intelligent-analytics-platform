@@ -849,19 +849,6 @@ def render(result: dict[str, Any]) -> None:
     )
 
     # ========================================================
-    # DEBUG
-    # ========================================================
-
-    with st.expander(
-        "DEBUG — API Result",
-        expanded=False,
-    ):
-
-        st.json(
-            result
-        )
-
-    # ========================================================
     # HEADER
     # ========================================================
 
@@ -1256,7 +1243,7 @@ def render(result: dict[str, Any]) -> None:
             {
                 "label": "Best Model",
                 "value": (
-                    str(best_model)
+                    str(best_model).replace("_", " ").title()
                     if best_model
                     else "Available"
                 ),
