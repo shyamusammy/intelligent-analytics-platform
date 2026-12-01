@@ -24,11 +24,11 @@ Upload ─► ETL ─► Cleaning ─► Analytics ─► Machine Learning ─�
 | **Machine Learning** | Picks a target column, detects regression vs. classification, engineers features, trains linear, random forest, extra trees and gradient boosting models, and keeps the best one. Feature importance explains what drives the target. |
 | **Clustering** | K-Means over 2–6 clusters, picked by silhouette score. Weak clusterings (silhouette below 0.25) are not reported as findings. |
 | **Anomaly Detection** | Isolation Forest, flagging rows whose scores fall below Q1 − 3×IQR, so clean data is not forced to contain anomalies. |
-| **Insight Candidates** | Turns the outputs above into a ranked list of findings, each with its evidence. |
+| **Insight Candidates** | Turns the outputs above into a ranked list of findings, each with its evidence. Leads with **target drivers**: how the target differs between groups, e.g. *"median price is 1,492,000 when brand is mg, vs 298,500 when it is datsun (+400%)"*. Text columns compare their highest and lowest group; numeric columns compare the top and bottom quarter. A driver is kept only when both groups have 30+ rows, the gap is at least 10% (5 points for class rates) and a Mann-Whitney test gives p < 0.01. |
 | **Business Brief** *(optional)* | Google Gemini rewrites the findings as a short brief, guided by the user's goal. Every number in the brief is checked against the findings' evidence, and statements that don't match are removed. Skipped when no API key is set. |
 | **Dashboard** | Chart-ready data for the frontend. |
 
-The Streamlit app shows the results across seven pages: Overview, Data Profile, Cleaning, Data Quality, Analytics, Machine Learning and Business Insights.
+The Streamlit app shows the results across seven pages: Overview, Data Profile, Cleaning, Data Quality, Analytics, Machine Learning and Business Insights. The Analytics page charts each column's distribution and the strongest correlations (blue for positive, red for negative); Business Insights leads with the target drivers.
 
 More detail: [knowledge pipeline](docs/architecture/knowledge_pipeline.md) · [technical debt](docs/technical_debt.md)
 
@@ -116,7 +116,7 @@ tests/
 
 ## Known limitations
 
-- A full run takes about 2–3 minutes for 3,000 rows, mostly in model training.
-- Many findings are still generic, for example dataset size or skewed columns, rather than specific statements about what drives the target.
-- The dashboard stage computes chart data, but the frontend doesn't plot it yet.
+- A full run takes about 3–5 minutes for 3,000 rows, mostly in model training. The app waits up to 10 minutes.
+- Target drivers are associations, not causes: one column's effect can stand in for another's (diesel cars may also be newer or larger).
+- Trends are shown only as a table, not a chart.
 - The target column is chosen automatically unless `target_column` is passed to the API; the app has no field for it yet.
