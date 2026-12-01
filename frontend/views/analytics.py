@@ -6,10 +6,91 @@ Focuses on interpreting patterns discovered in the cleaned
 dataset rather than repeating Data Quality or Cleaning results.
 """
 
+import plotly.graph_objects as go
 import streamlit as st
 
 from components.layout import render_page_header
 from components.metrics import metric_card
+
+
+# App primary blue; passes the palette checks (lightness, chroma, 3:1 contrast) on the light theme.
+_BAR_COLOR = "#2563EB"
+_INK = "#0F172A"
+_INK_MUTED = "#475569"
+_GRID = "#E2E8F0"
+
+
+def _distribution_figure(chart: dict) -> go.Figure | None:
+    """Plot one dashboard chart: a histogram as vertical bars, category counts as horizontal bars."""
+
+    data = _safe_dict(chart.get("data"))
+    labels, counts = _safe_list(data.get("x")), _safe_list(data.get("y"))
+    if not labels or len(labels) != len(counts):
+        return None
+
+    value_label = str(data.get("x_axis") or "Value")
+    horizontal = chart.get("chart_type") == "bar"
+    if horizontal:
+        # Largest category on top.
+        bar = go.Bar(
+            x=counts[::-1],
+            y=labels[::-1],
+            orientation="h",
+            hovertemplate=f"{value_label}: %{{y}}<br>Records: %{{x:,}}<extra></extra>",
+        )
+    else:
+        bar = go.Bar(
+            x=labels,
+            y=counts,
+            hovertemplate=f"{value_label}: %{{x}}<br>Records: %{{y:,}}<extra></extra>",
+        )
+    bar.marker = {"color": _BAR_COLOR}
+
+    figure = go.Figure(bar)
+    count_axis = {"title": "Records", "gridcolor": _GRID, "zeroline": False, "tickformat": ","}
+    label_axis = {"title": value_label, "showgrid": False, "automargin": True}
+    figure.update_layout(
+        title={"text": str(chart.get("title") or ""), "font": {"size": 15, "color": _INK}},
+        height=320,
+        margin={"l": 8, "r": 8, "t": 44, "b": 8},
+        bargap=0.12,
+        barcornerradius=4,
+        showlegend=False,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font={"color": _INK_MUTED, "size": 12},
+        xaxis=count_axis if horizontal else label_axis,
+        yaxis=label_axis if horizontal else count_axis,
+    )
+    return figure
+
+
+def _render_distribution_charts(charts: list) -> None:
+    """Show the dashboard stage's charts two per row, with the numbers available as tables."""
+
+    figures = [
+        (chart, figure)
+        for chart in charts
+        if isinstance(chart, dict) and (figure := _distribution_figure(chart)) is not None
+    ]
+    if not figures:
+        st.info("No distribution charts are available for this dataset.")
+        return
+
+    for start in range(0, len(figures), 2):
+        for column, (_, figure) in zip(st.columns(2), figures[start:start + 2]):
+            with column:
+                st.plotly_chart(figure, width="stretch", config={"displayModeBar": False})
+
+    with st.expander("View chart data as tables"):
+        for chart, _ in figures:
+            data = _safe_dict(chart.get("data"))
+            st.markdown(f"**{chart.get('title', '')}**")
+            st.dataframe(
+                {str(data.get("x_axis") or "Value"): data["x"], "Records": data["y"]},
+                width="stretch",
+                hide_index=True,
+            )
 
 
 # ============================================================
@@ -731,6 +812,18 @@ def render(result: dict) -> None:
             + " · ".join(context_parts)
             + "."
         )
+
+    # ========================================================
+    # DISTRIBUTIONS
+    # ========================================================
+
+    st.markdown("### Distributions")
+
+    _render_distribution_charts(
+        _safe_list(
+            _safe_dict(result.get("dashboard")).get("charts")
+        )
+    )
 
     # ========================================================
     # STATISTICAL PATTERNS

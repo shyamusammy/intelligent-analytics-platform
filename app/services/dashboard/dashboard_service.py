@@ -1,5 +1,6 @@
 """Build dashboard-ready chart data from the cleaned dataset."""
 
+import math
 from pathlib import Path
 
 import pandas as pd
@@ -63,8 +64,9 @@ class DashboardService:
         # ---------------------------------------------------------
         # 2. Categorical distributions
         # ---------------------------------------------------------
+        # "str" is listed explicitly: pandas 3 stores text as str, not object.
         categorical_columns = dataframe.select_dtypes(
-            include=["object", "category", "bool"]
+            include=["object", "str", "category", "bool"]
         ).columns
 
         for column in categorical_columns[
@@ -126,18 +128,26 @@ class DashboardService:
         if series.nunique() <= 1:
             return None
 
-        binned = pd.cut(
+        binned, edges = pd.cut(
             series,
             bins=self.HISTOGRAM_BINS,
+            retbins=True,
         )
 
         counts = binned.value_counts(
             sort=False,
         )
 
+        # pd.cut widens the first edge by 0.1%; label it with the real minimum.
+        edges[0] = series.min()
+
+        # Two significant digits of the bin width, so "13,140–26,280"
+        # rather than "(13139.873, 26280.25]" or "1.314e+04".
+        width = (series.max() - series.min()) / self.HISTOGRAM_BINS
+        decimals = max(0, 1 - math.floor(math.log10(width)))
         labels = [
-            str(interval)
-            for interval in counts.index
+            f"{left:,.{decimals}f}–{right:,.{decimals}f}"
+            for left, right in zip(edges[:-1], edges[1:])
         ]
 
         values = [
@@ -151,7 +161,7 @@ class DashboardService:
             data={
                 "x": labels,
                 "y": values,
-                "x_axis": f"{column} Range",
+                "x_axis": f"{column} range",
                 "y_axis": "Number of Records",
                 "column": column,
             },
@@ -181,7 +191,7 @@ class DashboardService:
             return None
 
         return DashboardChart(
-            title=f"{column} Distribution",
+            title=f"Top values of {column}",
             chart_type="bar",
             data={
                 "x": values.index.tolist(),

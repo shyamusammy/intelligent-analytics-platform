@@ -135,7 +135,8 @@ if run_analysis:
                         or "application/octet-stream",
                     )
                 },
-                timeout=300,
+                # A full run takes 3-5 minutes on 3,000 rows on slower machines.
+                timeout=600,
             )
 
             response.raise_for_status()
