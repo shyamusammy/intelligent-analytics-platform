@@ -18,6 +18,54 @@ _BAR_COLOR = "#2563EB"
 _INK = "#0F172A"
 _INK_MUTED = "#475569"
 _GRID = "#E2E8F0"
+# Negative pole for correlations; with _BAR_COLOR it passes the CVD and contrast checks.
+_NEGATIVE_COLOR = "#DC2626"
+_ZERO_LINE = "#94A3B8"
+_MAX_CORRELATION_BARS = 10
+
+
+def _correlation_figure(findings: list) -> go.Figure:
+    """Diverging bars for the strongest pairs: positive right in blue, negative left in red."""
+
+    # findings are sorted strongest first; plotly draws the first bar at the bottom.
+    top = findings[:_MAX_CORRELATION_BARS][::-1]
+    values = [item["value"] for item in top]
+
+    figure = go.Figure(
+        go.Bar(
+            x=values,
+            y=[f"{item['column_1']} ↔ {item['column_2']}" for item in top],
+            orientation="h",
+            marker={"color": [_BAR_COLOR if value >= 0 else _NEGATIVE_COLOR for value in values]},
+            text=[f"{value:+.2f}" for value in values],
+            textposition="outside",
+            textfont={"color": _INK_MUTED},
+            cliponaxis=False,
+            hovertemplate="%{y}<br>r = %{x:.2f}<extra></extra>",
+        )
+    )
+    figure.update_layout(
+        title={"text": "Strongest correlations", "font": {"size": 15, "color": _INK}},
+        height=max(240, 60 + 34 * len(top)),
+        margin={"l": 8, "r": 8, "t": 44, "b": 8},
+        bargap=0.3,
+        barcornerradius=4,
+        showlegend=False,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font={"color": _INK_MUTED, "size": 12},
+        xaxis={
+            "title": "Correlation (r)",
+            "range": [-1.2, 1.2],
+            "tickvals": [-1, -0.5, 0, 0.5, 1],
+            "gridcolor": _GRID,
+            "zeroline": True,
+            "zerolinecolor": _ZERO_LINE,
+            "zerolinewidth": 2,
+        },
+        yaxis={"automargin": True, "showgrid": False},
+    )
+    return figure
 
 
 def _distribution_figure(chart: dict) -> go.Figure | None:
@@ -1028,6 +1076,17 @@ def render(result: dict) -> None:
     )
 
     if correlation_findings:
+        st.plotly_chart(
+            _correlation_figure(correlation_findings),
+            width="stretch",
+            config={"displayModeBar": False},
+        )
+        st.caption(
+            "Blue bars: the two columns rise together. "
+            "Red bars: one rises as the other falls. "
+            "Longer bars are stronger relationships; correlation does not prove cause."
+        )
+
         visible_relationships = (
             correlation_findings[:5]
         )
