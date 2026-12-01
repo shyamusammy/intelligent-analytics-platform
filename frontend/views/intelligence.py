@@ -58,8 +58,29 @@ def _model_finding(ml: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
     return description, metrics
 
 
-_METRIC_LABELS = {"mae": "MAE", "rmse": "RMSE", "r2": "R²", "f1_score": "F1"}
-_HIDDEN_EVIDENCE = {"mse", "category"}
+_METRIC_LABELS = {
+    "mae": "MAE",
+    "rmse": "RMSE",
+    "r2": "R²",
+    "f1_score": "F1",
+    "high_count": "Rows in higher group",
+    "low_count": "Rows in lower group",
+    "difference_share": "Difference",
+    "p_value": "p-value",
+}
+# Target-driver groups, values and quartiles are already in the finding's sentence.
+_HIDDEN_EVIDENCE = {
+    "mse",
+    "category",
+    "column",
+    "high_group",
+    "low_group",
+    "high_value",
+    "low_value",
+    "lower_quartile",
+    "upper_quartile",
+    "focus_class",
+}
 
 
 def _format_evidence(evidence: dict[str, Any]) -> dict[str, str]:
@@ -73,7 +94,11 @@ def _format_evidence(evidence: dict[str, Any]) -> dict[str, str]:
         if isinstance(value, bool) or value is None:
             text = str(value)
         elif name.endswith("share") and isinstance(value, (int, float)):
-            text = f"{value:.1%}"
+            text = f"{value:+.1%}" if name == "difference_share" else f"{value:.1%}"
+        elif name == "p_value" and isinstance(value, (int, float)):
+            text = "< 0.001" if value < 0.001 else f"{value:.3f}"
+        elif isinstance(value, float) and abs(value) >= 100:
+            text = f"{value:,.0f}"
         elif isinstance(value, float):
             text = _format_metric(name, value)
         elif isinstance(value, int):
@@ -191,9 +216,9 @@ def render(result: dict[str, Any]) -> None:
     ]
     candidate_data_findings = [
         _candidate_to_insight(item)
-        # Clustering first: there is at most one, and the 5-item cap would otherwise hide it.
-        for item in sorted(candidates, key=lambda item: item.get("source") != "clustering")
-        if str(item.get("source", "")).lower() in {"analytics", "clustering"}
+        # Target drivers first (the specific findings), then clustering, so the 5-item cap hides only general notes.
+        for item in sorted(candidates, key=lambda item: {"target_drivers": 0, "clustering": 1}.get(item.get("source"), 2))
+        if str(item.get("source", "")).lower() in {"target_drivers", "analytics", "clustering"}
     ]
     if candidate_data_findings:
         render_insights(candidate_data_findings, max_items=5)

@@ -239,7 +239,11 @@ class PlatformPipeline:
         # Stage 7: Insight Candidates
         # ======================================================
 
-        insight_candidate_result = self._insight_candidate_engine.run(knowledge)
+        insight_candidate_result = self._insight_candidate_engine.run(
+            knowledge,
+            cleaned_dataframe,
+            target_column,
+        )
         knowledge.insight_candidate_result = insight_candidate_result
 
         # ======================================================

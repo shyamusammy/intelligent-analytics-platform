@@ -191,6 +191,17 @@ class InsightCandidateConstants:
 
     MAX_CANDIDATES = 20
 
+    # Target-driver findings: how the target differs between groups of rows.
+    MAX_TARGET_DRIVERS = 4
+    MIN_GROUP_SIZE = 30
+    MAX_CATEGORY_LEVELS = 30
+    # Numeric columns with this many distinct values or fewer are compared value by value.
+    MAX_DISCRETE_NUMERIC_LEVELS = 10
+    # A gap is reported only when a Mann-Whitney test makes chance unlikely.
+    MAX_P_VALUE = 0.01
+    MIN_RELATIVE_DIFFERENCE = 0.10
+    MIN_RATE_DIFFERENCE = 0.05
+
 
 class BusinessBriefConstants:
     """Gemini call settings for the business brief stage."""

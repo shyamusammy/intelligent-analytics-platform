@@ -2,25 +2,38 @@
 
 from __future__ import annotations
 
+import pandas as pd
+
 from app.core.constants import InsightCandidateConstants, UnsupervisedConstants
+from app.core.enums import InsightCategory
 from app.schemas.context import KnowledgeContext
 from app.schemas.insight_candidates import (
     InsightCandidate,
     InsightCandidateResult,
     InsightCandidateValidationResult,
 )
+from app.services.insight_candidates.target_drivers import target_driver_candidates
 
 
 class InsightCandidateEngine:
     """Create concise, deterministic candidates without LLM-generated claims."""
 
-    def run(self, knowledge: KnowledgeContext) -> InsightCandidateResult:
+    def run(
+        self,
+        knowledge: KnowledgeContext,
+        dataframe: pd.DataFrame | None = None,
+        target_column: str | None = None,
+    ) -> InsightCandidateResult:
+        # Most specific first: readers and the brief see what moves the target before general notes.
         candidates: list[InsightCandidate] = []
-        candidates.extend(self._analytics_candidates(knowledge))
+        if dataframe is not None and target_column:
+            task_type = knowledge.ml_result.task_type.value if knowledge.ml_result and knowledge.ml_result.task_type else None
+            candidates.extend(target_driver_candidates(dataframe, target_column, task_type))
         candidates.extend(self._model_candidates(knowledge))
         candidates.extend(self._explainability_candidates(knowledge))
         candidates.extend(self._clustering_candidates(knowledge))
         candidates.extend(self._anomaly_candidates(knowledge))
+        candidates.extend(self._analytics_candidates(knowledge))
 
         warnings: list[str] = []
         if not candidates:
@@ -42,6 +55,8 @@ class InsightCandidateEngine:
                 evidence={"category": insight.category.value},
             )
             for insight in knowledge.analytics_result.insights.insights
+            # Row and column counts are already shown everywhere; they are not findings.
+            if insight.category != InsightCategory.KPI
         ]
 
     def _model_candidates(self, knowledge: KnowledgeContext) -> list[InsightCandidate]:
